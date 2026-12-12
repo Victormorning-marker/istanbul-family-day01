@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#254b40"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="沿途取景"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="camera-192.png"><link rel="manifest" href="app.webmanifest">
+<title>沿途取景 · 摄影指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ee;color:#252b27;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{margin:auto;padding:clamp(70px,20vh,210px) 24px 36px;max-width:490px}img{display:block;width:60px;margin-bottom:28px}
+h1{font:600 36px/1.25 Georgia,"Songti SC",serif;letter-spacing:1px;margin:0 0 25px}p{color:#53635b;font-size:15px;margin:12px 0}
+progress{width:100%;height:10px;accent-color:#254b40}input,button{font:inherit;border-radius:10px;min-height:48px;padding:9px 14px;width:100%;margin-top:12px}
+input{border:1px solid #c4cfc6;background:#fffefa;color:#222}button{border:0;color:white;background:#254b40;font-weight:600}
+</style></head>
+<body><main><img src="icon.svg" alt=""><h1>沿途取景</h1>
+<strong role="status" id="state">正在打开摄影指南…</strong>
+<progress id="meter" value="0" max="1"></progress>
+<p id="note">第一次打开请保持联网。准备好后就能离线看图和拍法。</p>
+<div id="unlock" hidden><input type="password" id="paste" aria-label="粘贴完整分享链接" placeholder="粘贴完整分享链接" autocomplete="off" spellcheck="false"><button id="openLink">打开指南</button></div>
+<button id="retry" hidden>重新打开</button>
+<noscript>请用 Safari 或 Chrome 打开完整链接，或向分享人索取离线 HTML 文件。</noscript></main>
+<script>
+(async()=>{
+'use strict';
+const config={"bytes":45896094,"version":"c619feb6789e49658173","parts":["c619feb6789e49658173-00.bin","c619feb6789e49658173-01.bin","c619feb6789e49658173-02.bin","c619feb6789e49658173-03.bin","c619feb6789e49658173-04.bin","c619feb6789e49658173-05.bin","c619feb6789e49658173-06.bin","c619feb6789e49658173-07.bin","c619feb6789e49658173-08.bin","c619feb6789e49658173-09.bin","c619feb6789e49658173-10.bin"],"mb":34,"file":"沿途取景-离线摄影指南.html"};
+const base=new URL('./',location.href).href;
+const address=p=>new URL(p,base).href;
+const byId=id=>document.getElementById(id);
+const meter=byId('meter'),state=byId('state'),note=byId('note');
+const frag=location.hash.slice(1).split('~')[0];
+const needsLink=(msg)=>{
+  state.textContent=msg;
+  meter.hidden=true;
+  note.textContent='请重新扫描分享二维码，或粘贴含 # 和后面所有字符的完整链接。';
+  byId('unlock').hidden=false;
+  byId('openLink').onclick=()=>{
+    const k=byId('paste').value.trim().match(/#([a-zA-Z0-9_-]{43})(?:~[a-z0-9/-]*)?$/);
+    if(!k){state.textContent='链接不完整，请从头到尾复制。';return}
+    location.replace(base+'#'+k[1]);location.reload();
+  };
+};
+if(!/^[a-zA-Z0-9_-]{43}$/.test(frag)){needsLink('需要完整的分享链接');return}
+if(!window.isSecureContext||!crypto.subtle||!window.DecompressionStream){
+  state.textContent='请换用新版 Safari 或 Chrome';
+  note.textContent='也可以直接使用分享人发来的离线 HTML 文件。';
+  meter.hidden=true;return;
+}
+const link=base+'#'+frag;
+const prefix='ce-photo-parts-v1-';
+const name=prefix+config.version;
+const delay=t=>new Promise(resolve=>setTimeout(()=>resolve(false),t));
+async function prepare(){
+  if(!('serviceWorker' in navigator)||!('caches' in window))return false;
+  const sw=navigator.serviceWorker;
+  const existing=await sw.getRegistration(base);
+  if(!existing?.active||existing.scope!==base)await sw.register(address('sw.js'),{scope:base,updateViaCache:'none'});
+  const reg=await sw.ready;
+  if(reg.scope!==base||!reg.active)return false;
+  const channel=new MessageChannel();
+  const match=new Promise(resolve=>channel.port1.onmessage=e=>resolve(e.data===config.version));
+  reg.active.postMessage('version',[channel.port2]);
+  if(!await Promise.race([match,delay(4500)]))return false;
+  const keys=await caches.keys();
+  const own='ce-photo-shell-v1-'+config.version;
+  if(!keys.includes(own))return false;
+  return !!await (await caches.open(own)).match(address('index.html'));
+}
+let ready,cache,key,done=0,stored=0,stopped=false;
+const pieces=[];
+const authenticated=async(i,buffer)=>{
+  const aad=new TextEncoder().encode('camera/'+config.version+'/'+i);
+  const data=new Uint8Array(buffer);
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:aad},key,data.subarray(12));
+};
+async function getPart(i){
+  const url=address(config.parts[i]);
+  let bytes;
+  if(cache)try{
+    const saved=await cache.match(url);
+    if(saved){bytes=await authenticated(i,await saved.arrayBuffer());stored++}
+  }catch(e){if(i===0&&e.name==='OperationError'&&!navigator.onLine)throw e}
+  if(!bytes){
+    const c=new AbortController(),timeout=setTimeout(()=>c.abort(),60000);
+    let ciphertext;
+    try{
+      const resp=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:c.signal});
+      if(!resp.ok)throw Error('download');
+      ciphertext=await resp.arrayBuffer();
+    }finally{clearTimeout(timeout)}
+    bytes=await authenticated(i,ciphertext);
+    if(cache)try{await cache.put(url,new Response(ciphertext));stored++}catch{}
+  }
+  pieces[i]=bytes;
+  if(stopped)return;
+  meter.value=++done;
+  state.textContent='正在准备照片 · '+done+' / '+config.parts.length;
+}
+let offlineFile;
+try{
+  const raw=Uint8Array.from(atob(frag.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0));
+  key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  ready=prepare().catch(()=>false);
+  try{cache=await caches.open(name)}catch{}
+  meter.max=config.parts.length;
+  state.textContent='正在打开摄影指南…';
+  note.textContent='首次打开需下载约 '+config.mb+' MB。请等到页面显示“已可离线打开”。';
+  await getPart(0);
+  let next=1;
+  async function batch(){while(!stopped&&next<config.parts.length)await getPart(next++)}
+  await Promise.all([batch(),batch(),batch()]);
+  state.textContent='正在整理照片…';
+  const compressed=new Blob(pieces);pieces.length=0;
+  const stream=compressed.stream().pipeThrough(new DecompressionStream('gzip'));
+  offlineFile=await new Response(stream,{headers:{'Content-Type':'text/html;charset=utf-8'}}).blob();
+  if(offlineFile.size!==config.bytes)throw Error('incomplete');
+}catch(e){
+  stopped=true;
+  if(e.name==='OperationError'&&!done){needsLink('分享链接有误或文件不完整');return}
+  state.textContent='照片还没准备好';
+  note.textContent='请联网后重试。已成功保存的部分可以继续使用。';
+  byId('retry').hidden=false;byId('retry').onclick=()=>location.reload();return;
+}
+const rawHtml=await offlineFile.text();
+const extra='<meta name="robots" content="noindex,nofollow,noarchive"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="沿途取景"><link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="camera-192.png">';
+window.guidePrefix=frag+'~';
+document.open();
+document.write(rawHtml.replace('</head>',extra+'</head>'));
+document.close();
+const place=document.querySelector('.mast .issue');
+const status=document.createElement('button');
+status.type='button';status.id='offline-state';status.textContent='检查离线状态';
+status.setAttribute('aria-haspopup','dialog');status.title='离线与分享';
+place.replaceWith(status);
+const sheet=document.createElement('dialog');
+sheet.id='takeaway';
+sheet.setAttribute('aria-labelledby','takeaway-title');
+sheet.innerHTML=`<form method="dialog"><button aria-label="关闭离线说明">关闭</button></form>
+<h3 id="takeaway-title">离线与分享</h3>
+<p id="cache-note" role="status">正在检查本机保存情况…</p>
+<p>iPhone 用 Safari 打开完整链接，点“共享” → “添加到主屏幕”。添加后先联网从图标打开一次，看到“已可离线打开”再断网。</p>
+<p>每台手机都要先保存一次。清除浏览器数据或存储空间不足时，请重新联网打开。地图和原帖需要联网。</p>
+<a download id="keep-file">下载离线网页 · 备用</a>
+<p>下载的是完整明文文件，包含行程和样片。只把文件或链接交给同行人。收藏和拍摄进度留在各自设备上。</p>
+<button id="send-guide" type="button">分享完整链接</button>
+<input id="share-text" readonly hidden aria-label="长按复制完整链接">`;
+const style=document.createElement('style');
+style.textContent=`
+#offline-state{padding:4px 8px;min-height:40px;flex:none;border:0;color:var(--pine);background:var(--leaf);font-size:12px;font-weight:600;border-radius:9px}
+#takeaway{width:min(92vw,410px);height:fit-content;max-height:84dvh;margin:auto;padding:22px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:auto;overscroll-behavior:contain}
+#takeaway::backdrop{background:#0c1815a6}#takeaway h3{line-height:44px}#takeaway form{float:right}
+#takeaway p{font-size:14px;margin:12px 0;line-height:1.6}#takeaway #cache-note{color:var(--pine);font-weight:600;background:var(--leaf);padding:12px;border-radius:10px}
+#takeaway a,#send-guide,#share-text{display:block;width:100%;font-size:15px;text-align:center;padding:11px;border:1px solid var(--line);border-radius:10px;text-decoration:none}
+#takeaway input[hidden]{display:none}#send-guide{background:var(--pine);color:var(--paper);font-weight:bold}
+@media(max-width:460px){.mast .bar{gap:6px;justify-content:space-between}.mast .jumpsearch{margin-left:0}.mast .jumpsearch span{display:none}}
+@media(max-width:359px){#offline-state{font-size:11px;padding:3px 5px}.mast .brand{font-size:17px;padding:0}}
+`;
+document.head.append(style);document.body.append(sheet);
+byId('keep-file').download=config.file;
+byId('keep-file').href=URL.createObjectURL(offlineFile);
+status.onclick=()=>sheet.showModal();
+byId('send-guide').onclick=async()=>{
+  if(navigator.share)try{await navigator.share({title:'沿途取景 · 摄影指南',url:link});return}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(link);byId('send-guide').textContent='完整链接已复制'}
+  catch{const input=byId('share-text');input.hidden=false;input.value=link;input.select()}
+};
+const saved=stored===config.parts.length&&await Promise.race([ready,delay(15000)]);
+status.textContent=saved?'✓ 已可离线打开':'下载离线版';
+byId('cache-note').textContent=saved?'已保存在当前浏览器。断网后从这个浏览器的书签或已准备好的主屏幕图标打开。':'当前浏览器未完成离线保存。请下载下方文件备用，或在 Safari、Chrome 的普通窗口重新打开链接。';
+if(saved){
+  try{
+    for(const old of await caches.keys())if((old.startsWith(prefix)||old.startsWith('ce-photo-shell-v1-'))&&!old.endsWith(config.version))await caches.delete(old);
+  }catch{}
+}
+})();
+</script></body></html>

@@ -1,0 +1,76 @@
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; overflow: hidden }
+body {
+  color: #203c36;
+  background: #f7f5ef;
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important }
+button, input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: transparent;
+  min-height: 44px;
+}
+button { cursor: pointer; font-weight: 600; touch-action: manipulation }
+button:focus-visible, input:focus-visible { outline: 3px solid #e5ac51; outline-offset: -3px }
+input { width: 100%; border: 1px solid #bbccc3; background: white; margin-top: 10px }
+#gate { width: min(100%, 460px); margin: auto; padding: 18vh 24px 36px }
+#gate h1 { margin: 12px 0; font: 600 35px/1.3 Georgia, "Songti SC", serif }
+#gate button, .primary { background: #203c36; color: white; width: 100%; margin-top: 10px }
+#journey { height: 100%; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) }
+header { background: #203c36; color: white; padding-top: env(safe-area-inset-top) }
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 780px);
+  padding: 5px max(8px, env(safe-area-inset-right)) 5px max(10px, env(safe-area-inset-left));
+  margin: auto;
+}
+[role=tablist] { display: flex; gap: 4px; flex: 1; min-width: 0 }
+.bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: .95rem;
+  padding: 6px;
+  white-space: nowrap;
+}
+[role=tab] { flex: 1; color: #e2ece7 }
+[role=tab][aria-selected=true] { color: #203c36; background: #f8f6ef }
+.bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
+#more { width: 44px; position: relative }
+#more.saved::after { content: ""; position: absolute; top: 7px; right: 6px; height: 7px; width: 7px; background: #9dddb3; border-radius: 50% }
+.pages { position: relative; min-height: 0; overflow: hidden }
+[role=tabpanel] { position: absolute; inset: 0 }
+[role=tabpanel][aria-hidden=true] { visibility: hidden; pointer-events: none }
+iframe { display: block; width: 100%; height: 100%; border: 0; background: #f7f5ef }
+dialog {
+  margin: auto;
+  padding: 20px;
+  width: min(92%, 420px);
+  max-height: 85dvh;
+  border: 0;
+  border-radius: 18px;
+  background: #fffefa;
+  color: #203c36;
+}
+dialog::backdrop { background: #15282299 }
+dialog h2 { font-size: 1.25rem; margin: 0; line-height: 44px }
+dialog form { float: right }
+dialog form button { background: #edf1eb; font-size: .9rem }
+#offline { padding: 12px; font-weight: 600; border-radius: 9px; background: #edf1eb }
+.row { display: flex; justify-content: space-between; gap: 6px; padding: 10px 0; border-bottom: 1px solid #dde4dc }
+.row span { color: #50665d }
+#tip, .hint { color: #56655c; font-size: .93rem }
+.hint { margin-bottom: 0; font-size: .87rem }
+@media(max-width: 360px) {
+  .bar button { font-size: .875rem; gap: 5px }
+  .bar svg { width: 18px }
+}

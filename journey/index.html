@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#203c36">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="中欧旅拍">
+  <meta name="guide-data" content="RzXlpWayhxQLKv9pVIinG9WF5vAqqQmlEGPuutVMsyG7+KrnD24EeFFQ8H7VyL5Spkdr/iKX1WwnAlceTVxRspMDtxkqQGHz59VQ05DLtE44sti72lOobk0bpn2xJtw0h07ulTQJNVDCQrNK7ab7AeXbqY4tAPvfc10f89P7C7FTpwAQiyb3Lf47Skh4T41P">
+  <title>中欧旅拍 · 旅行手册与摄影指南</title>
+  <link rel="icon" href="compass.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="stylesheet" href="journey.css">
+  <script defer src="journey.js"></script>
+</head>
+<body>
+  <main id="gate">
+    <img width="52" height="52" src="compass.svg" alt="">
+    <h1>中欧旅拍</h1>
+    <p id="message" role="status">正在打开旅行手册和摄影指南…</p>
+    <form hidden id="unlock">
+      <input type="password" id="link" aria-label="粘贴完整分享链接" placeholder="粘贴完整分享链接" autocomplete="off" required>
+      <button type="submit">打开</button>
+    </form>
+    <noscript>请用启用了 JavaScript 的 Safari 或 Chrome 打开。</noscript>
+  </main>
+  <main hidden id="journey">
+    <header>
+      <div class="bar">
+        <div role="tablist" aria-label="切换旅行资料">
+          <button role="tab" id="handbook-tab" aria-selected="true" aria-controls="handbook" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
+            旅行手册
+          </button>
+          <button role="tab" id="camera-tab" aria-selected="false" aria-controls="camera" type="button" tabindex="-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+            摄影指南
+          </button>
+        </div>
+        <button id="more" aria-label="离线与分享" aria-haspopup="dialog" title="离线与分享" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="pages">
+      <section role="tabpanel" id="handbook" aria-labelledby="handbook-tab">
+        <iframe title="旅行手册" referrerpolicy="no-referrer" allow="web-share; clipboard-write"></iframe>
+      </section>
+      <section role="tabpanel" id="camera" aria-labelledby="camera-tab" aria-hidden="true" inert>
+        <iframe title="摄影指南" referrerpolicy="no-referrer" allow="web-share; clipboard-write"></iframe>
+      </section>
+    </div>
+  </main>
+  <dialog aria-labelledby="share-heading">
+    <form method="dialog"><button aria-label="关闭" type="submit">关闭</button></form>
+    <h2 id="share-heading">离线与分享</h2>
+    <p id="offline" role="status">正在准备离线资料</p>
+    <div class="row">旅行手册 <span id="handbook-status">正在准备</span></div>
+    <div class="row">摄影指南 <span id="camera-status">正在准备</span></div>
+    <p id="tip">首次打开请保持联网，等两份资料都保存到这台设备后再断网。</p>
+    <button id="send" class="primary" type="button">分享合并版链接</button>
+    <input hidden id="copy" readonly aria-label="长按复制完整链接">
+    <p class="hint">收到完整链接的人可以查看两份资料。打卡、记账和收藏保存在各自的浏览器中。</p>
+  </dialog>
+</body>
+</html>

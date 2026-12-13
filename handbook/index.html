@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#203c36">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="compass.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>中欧旅行手册</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #203c36; background: #f7f5ef; font: 16px/1.65 -apple-system, "PingFang SC", sans-serif }
+    main { max-width: 480px; margin: auto; padding: clamp(72px, 18vh, 180px) 24px 42px }
+    h1 { font: 600 34px/1.3 Georgia, "Songti SC", serif; margin: 20px 0 26px }
+    p { color: #51645a }
+    progress { width: 100%; display: block; margin: 16px 0; height: 10px; accent-color: #254b40 }
+    [hidden] { display: none }
+    button, input { width: 100%; min-height: 48px; font: inherit; padding: 10px 14px; border-radius: 10px; margin-top: 10px }
+    input { border: 1px solid #bdc9bf }
+    button { color: white; background: #203c36; border: 0; font-weight: 600 }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="compass.svg" width="58" height="58" alt="">
+    <h1>中欧旅行手册</h1>
+    <strong role="status" id="status">正在打开行程…</strong>
+    <progress id="progress" max="1" value="0"></progress>
+    <p id="note">首次打开请保持联网，行程与照片将保存到当前浏览器。</p>
+    <form id="unlock" hidden>
+      <input id="paste" type="password" placeholder="粘贴完整分享链接" aria-label="粘贴完整分享链接" autocomplete="off">
+      <button type="submit">打开手册</button>
+    </form>
+    <button id="retry" hidden>重新打开</button>
+    <noscript>请在启用了 JavaScript 的 Safari 或 Chrome 中打开完整分享链接。</noscript>
+  </main>
+  <script>
+    const config = {"version": "abd0853385584d7236de", "parts": ["abd0853385584d7236de-00.bin", "abd0853385584d7236de-01.bin", "abd0853385584d7236de-02.bin", "abd0853385584d7236de-03.bin"], "bytes": 15283341, "mb": 10.9}
+    const base = new URL('./', location.href).href
+    const address = (file) => new URL(file, base).href
+    const statusLine = document.getElementById('status')
+    const note = document.getElementById('note')
+    const meter = document.getElementById('progress')
+    const unlock = document.getElementById('unlock')
+    const token = location.hash.slice(1).split('~')[0]
+    const cacheName = 'ce-handbook-parts-v1-' + config.version
+    const shellName = 'ce-handbook-shell-v1-' + config.version
+
+    function requestLink(message) {
+      statusLine.textContent = message
+      meter.hidden = true
+      unlock.hidden = false
+      note.textContent = '请扫描手册的分享二维码，或粘贴包含 # 和后面所有字符的完整链接。'
+      unlock.onsubmit = (event) => {
+        event.preventDefault()
+        const match = document.getElementById('paste').value.trim().match(/#([\w-]{43})(?:~\/[\w/-]*)?$/)
+        if (!match) {
+          statusLine.textContent = '分享链接不完整，请重新复制。'
+          return
+        }
+        history.replaceState(null, '', base + '#' + match[1])
+        location.reload()
+      }
+    }
+
+    async function prepareShell() {
+      if (!('serviceWorker' in navigator) || !('caches' in window)) return false
+      const sw = navigator.serviceWorker
+      let registration = await sw.getRegistration(base)
+      if (!registration?.active || registration.scope !== base) {
+        registration = await sw.register(address('sw.js'), { scope: base, updateViaCache: 'none' })
+      }
+      await sw.ready
+      if (!registration.active || registration.scope !== base) return false
+      const channel = new MessageChannel()
+      const version = new Promise(resolve => channel.port1.onmessage = e => resolve(e.data))
+      registration.active.postMessage('version', [channel.port2])
+      if (await version !== config.version) return false
+      return !!await caches.match(address('index.html'), { cacheName: shellName })
+    }
+
+    async function openHandbook() {
+      if (!/^[\w-]{43}$/.test(token)) return requestLink('需要完整分享链接')
+      if (!window.isSecureContext || !crypto.subtle || !window.DecompressionStream) {
+        meter.hidden = true
+        statusLine.textContent = '请使用新版 Safari 或 Chrome'
+        note.textContent = '也可以让同行人把下载的离线 HTML 文件发给你。'
+        return
+      }
+      const shellReady = Promise.race([
+        prepareShell().catch(() => false),
+        new Promise(resolve => setTimeout(() => resolve(false), 20000)),
+      ])
+      const rawKey = Uint8Array.from(atob(token.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0))
+      const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt'])
+      let cache
+      try { cache = await caches.open(cacheName) } catch {}
+      let saved = 0
+      const blocks = []
+      meter.max = config.parts.length
+      note.textContent = '首次打开约需下载 ' + config.mb + ' MB。保存后可在本机离线查看。'
+
+      async function readPart(index) {
+        const url = address(config.parts[index])
+        const additionalData = new TextEncoder().encode('handbook/' + config.version + '/' + index)
+        function decrypt(bytes) {
+          return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData }, key, bytes.slice(12))
+        }
+        let plaintext
+        const cached = await cache?.match(url).catch(() => undefined)
+        if (cached) {
+          try {
+            plaintext = await decrypt(await cached.arrayBuffer())
+            saved++
+          } catch (error) {
+            if (!navigator.onLine) throw error
+          }
+        }
+        if (!plaintext) {
+          const controller = new AbortController()
+          const timeout = setTimeout(() => controller.abort(), 60000)
+          let encrypted
+          try {
+            const response = await fetch(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal })
+            if (!response.ok) throw Error('download')
+            encrypted = await response.arrayBuffer()
+          } finally {
+            clearTimeout(timeout)
+          }
+          plaintext = await decrypt(encrypted)
+          if (cache) {
+            try {
+              await cache.put(url, new Response(encrypted))
+              saved++
+            } catch {}
+          }
+        }
+        blocks[index] = plaintext
+        meter.value++
+        statusLine.textContent = '正在准备行程和照片 · ' + meter.value + ' / ' + meter.max
+      }
+
+      await readPart(0)
+      await Promise.all(config.parts.slice(1).map((_, index) => readPart(index + 1)))
+      const stream = new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))
+      const file = await new Response(stream, {headers: {'Content-Type': 'text/html;charset=utf-8'}}).blob()
+      if (file.size !== config.bytes) throw Error('size')
+      const source = await file.text()
+      const extra = '<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="manifest" href="app.webmanifest">'
+      const share = {url: base + '#' + token, download: URL.createObjectURL(file), ready: shellReady.then(ok => ok && saved === config.parts.length)}
+      document.open()
+      window.travelShare = share
+      document.write(source.replace('</head>', extra + '</head>'))
+      document.close()
+    }
+
+    openHandbook().catch(error => {
+      if (error.name === 'OperationError') return requestLink('链接有误或下载内容不完整')
+      statusLine.textContent = '手册还没准备好'
+      note.textContent = '请联网重试，已保存的部分会继续使用。'
+      meter.hidden = true
+      const retry = document.getElementById('retry')
+      retry.hidden = false
+      retry.onclick = () => location.reload()
+    })
+  </script>
+</body>
+</html>

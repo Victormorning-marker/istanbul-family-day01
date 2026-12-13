@@ -22,7 +22,7 @@ input{border:1px solid #c4cfc6;background:#fffefa;color:#222}button{border:0;col
 <script>
 (async()=>{
 'use strict';
-const config={"bytes":45896094,"version":"c619feb6789e49658173","parts":["c619feb6789e49658173-00.bin","c619feb6789e49658173-01.bin","c619feb6789e49658173-02.bin","c619feb6789e49658173-03.bin","c619feb6789e49658173-04.bin","c619feb6789e49658173-05.bin","c619feb6789e49658173-06.bin","c619feb6789e49658173-07.bin","c619feb6789e49658173-08.bin","c619feb6789e49658173-09.bin","c619feb6789e49658173-10.bin"],"mb":34,"file":"沿途取景-离线摄影指南.html"};
+const config={"bytes":47675300,"version":"aa7a6add0366535620dc","parts":["aa7a6add0366535620dc-00.bin","aa7a6add0366535620dc-01.bin","aa7a6add0366535620dc-02.bin","aa7a6add0366535620dc-03.bin","aa7a6add0366535620dc-04.bin","aa7a6add0366535620dc-05.bin","aa7a6add0366535620dc-06.bin","aa7a6add0366535620dc-07.bin","aa7a6add0366535620dc-08.bin","aa7a6add0366535620dc-09.bin","aa7a6add0366535620dc-10.bin","aa7a6add0366535620dc-11.bin"],"mb":36,"file":"沿途取景-离线摄影指南.html"};
 const base=new URL('./',location.href).href;
 const address=p=>new URL(p,base).href;
 const byId=id=>document.getElementById(id);
@@ -46,7 +46,7 @@ if(!window.isSecureContext||!crypto.subtle||!window.DecompressionStream){
   meter.hidden=true;return;
 }
 const link=base+'#'+frag;
-const prefix='ce-photo-parts-v1-';
+const prefix='ce-photo-parts-v2-';
 const name=prefix+config.version;
 const delay=t=>new Promise(resolve=>setTimeout(()=>resolve(false),t));
 async function prepare(){
@@ -61,7 +61,7 @@ async function prepare(){
   reg.active.postMessage('version',[channel.port2]);
   if(!await Promise.race([match,delay(4500)]))return false;
   const keys=await caches.keys();
-  const own='ce-photo-shell-v1-'+config.version;
+  const own='ce-photo-shell-v2-'+config.version;
   if(!keys.includes(own))return false;
   return !!await (await caches.open(own)).match(address('index.html'));
 }
@@ -168,7 +168,8 @@ status.textContent=saved?'✓ 已可离线打开':'下载离线版';
 byId('cache-note').textContent=saved?'已保存在当前浏览器。断网后从这个浏览器的书签或已准备好的主屏幕图标打开。':'当前浏览器未完成离线保存。请下载下方文件备用，或在 Safari、Chrome 的普通窗口重新打开链接。';
 if(saved){
   try{
-    for(const old of await caches.keys())if((old.startsWith(prefix)||old.startsWith('ce-photo-shell-v1-'))&&!old.endsWith(config.version))await caches.delete(old);
+    // v1 can be removed after an authenticated, complete v2 open. Never evict a pending upgrade.
+    for(const old of await caches.keys())if(/^ce-photo-(parts|shell)-v1-/.test(old))await caches.delete(old);
   }catch{}
 }
 })();
